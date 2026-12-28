@@ -10,174 +10,149 @@ const replayButton = document.querySelector("#replay");
 
 let mindarThree;
 let started = false;
-let targetVisible = false;
 
-function makeTree() {
-  const group = new THREE.Group();
-  const greens = [0x0d684e, 0x0b5946, 0x14765a];
-  for (let i = 0; i < 4; i++) {
-    const radius = 1.28 - i * 0.23;
-    const height = 1.45 - i * 0.12;
-    const layer = new THREE.Mesh(
-      new THREE.ConeGeometry(radius, height, 10),
-      new THREE.MeshBasicMaterial({ color: greens[i % greens.length], toneMapped: false })
-    );
-    layer.position.y = 0.65 + i * 0.72;
-    group.add(layer);
+// Soft, stylised golden-retriever puppy lying on its belly on the card.
+// The image target uses X/Y as its surface and +Z as height above the card.
+function makePuppy() {
+  const puppy = new THREE.Group();
+  const coat = new THREE.MeshBasicMaterial({ color: 0xf2d99c, toneMapped: false });
+  const coatLight = new THREE.MeshBasicMaterial({ color: 0xffe9bd, toneMapped: false });
+  const coatShade = new THREE.MeshBasicMaterial({ color: 0xd8b878, toneMapped: false });
+  const muzzleMat = new THREE.MeshBasicMaterial({ color: 0xffedcf, toneMapped: false });
+  const noseMat = new THREE.MeshBasicMaterial({ color: 0x111318, toneMapped: false });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x17130f, toneMapped: false });
+  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x49302a, toneMapped: false });
+
+  function ellipsoid(parent, material, pos, scale, segments = 24) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.max(12, segments - 4)), material);
+    mesh.position.set(...pos);
+    mesh.scale.set(...scale);
+    parent.add(mesh);
+    return mesh;
   }
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(.17, .22, .75, 10),
-    new THREE.MeshBasicMaterial({ color: 0x80502f, toneMapped: false })
-  );
-  trunk.position.y = .15;
-  group.add(trunk);
 
-  const ornamentColors = [0xf3cf79, 0xc83e46, 0xe9edf4, 0x75b9d1];
-  for (let i = 0; i < 42; i++) {
-    const y = .55 + Math.random() * 3.15;
-    const maxR = 1.12 * (1 - (y - .55) / 4.0);
-    const a = Math.random() * Math.PI * 2;
-    const r = maxR * (.78 + Math.random() * .22);
-    const color = ornamentColors[i % ornamentColors.length];
-    const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(.06 + Math.random() * .025, 14, 12),
-      new THREE.MeshBasicMaterial({ color, toneMapped: false })
-    );
-    ball.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    group.add(ball);
+  // Body and chest: low, relaxed pose, aligned along the long axis of the card.
+  ellipsoid(puppy, coat, [0, -0.25, 0.37], [0.57, 0.91, 0.34], 32);
+  ellipsoid(puppy, coatLight, [0, 0.28, 0.42], [0.49, 0.52, 0.31], 28);
+  ellipsoid(puppy, coatShade, [0, -0.48, 0.39], [0.49, 0.54, 0.27], 24);
+
+  // Head, cheeks and muzzle. The face points toward the front edge of the card (+Y).
+  ellipsoid(puppy, coat, [0, 0.73, 0.58], [0.52, 0.49, 0.43], 32);
+  ellipsoid(puppy, coatLight, [0, 0.91, 0.48], [0.40, 0.34, 0.24], 28);
+  ellipsoid(puppy, muzzleMat, [0, 1.08, 0.48], [0.30, 0.25, 0.20], 28);
+  ellipsoid(puppy, muzzleMat, [-0.13, 1.12, 0.52], [0.18, 0.16, 0.14], 20);
+  ellipsoid(puppy, muzzleMat, [0.13, 1.12, 0.52], [0.18, 0.16, 0.14], 20);
+  ellipsoid(puppy, noseMat, [0, 1.285, 0.56], [0.16, 0.12, 0.105], 24);
+  ellipsoid(puppy, shineMat, [-0.045, 1.365, 0.605], [0.035, 0.018, 0.018], 12);
+
+  // Eyes with tiny catchlights.
+  for (const side of [-1, 1]) {
+    ellipsoid(puppy, eyeMat, [side * 0.235, 0.91, 0.82], [0.055, 0.045, 0.055], 18);
+    ellipsoid(puppy, shineMat, [side * 0.25, 0.94, 0.858], [0.016, 0.012, 0.016], 10);
   }
-  const star = new THREE.Mesh(
-    new THREE.OctahedronGeometry(.23, 0),
-    new THREE.MeshBasicMaterial({ color: 0xffdf83, toneMapped: false })
-  );
-  star.position.y = 4.05;
-  group.add(star);
-  group.userData.star = star;
-  return group;
-}
+  // A subtle curved-looking smile made from a short dark capsule-like line.
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.012, 8, 24, Math.PI), mouthMat);
+  smile.position.set(0, 1.06, 0.39);
+  smile.rotation.x = Math.PI;
+  puppy.add(smile);
 
-function makeGift(x, z, color, size = .75) {
-  const g = new THREE.Group();
-  const boxMat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-  const box = new THREE.Mesh(new THREE.BoxGeometry(size, size * .72, size), boxMat);
-  box.position.y = size * .36;
-  g.add(box);
-  const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xf5d58b, toneMapped: false });
-  const ribbon1 = new THREE.Mesh(new THREE.BoxGeometry(size * .15, size * .74, size * 1.01), ribbonMat);
-  ribbon1.position.y = size * .36;
-  g.add(ribbon1);
-  const ribbon2 = new THREE.Mesh(new THREE.BoxGeometry(size * 1.01, size * .74, size * .15), ribbonMat);
-  ribbon2.position.y = size * .36;
-  g.add(ribbon2);
+  // Soft floppy ears, slightly darker than the coat.
+  for (const side of [-1, 1]) {
+    const ear = ellipsoid(puppy, coatShade, [side * 0.43, 0.70, 0.48], [0.20, 0.34, 0.13], 24);
+    ear.rotation.z = side * -0.34;
+    const earInner = ellipsoid(puppy, coat, [side * 0.45, 0.73, 0.585], [0.12, 0.23, 0.035], 20);
+    earInner.rotation.z = side * -0.34;
+  }
 
-  // Петля расположена на ближнем к зрителю краю; крышка уходит назад.
-  const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, size * .72, size / 2);
-  g.add(lidPivot);
-  const lid = new THREE.Mesh(
-    new THREE.BoxGeometry(size * 1.08, size * .16, size * 1.08),
-    new THREE.MeshBasicMaterial({ color, toneMapped: false })
-  );
-  lid.position.set(0, size * .06, -size / 2);
-  lidPivot.add(lid);
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(size * .18, size * .045, 8, 18), ribbonMat);
-  bow.position.set(0, size * .17, -size / 2);
-  bow.rotation.x = Math.PI / 2;
-  lidPivot.add(bow);
-  g.position.set(x, -.05, z);
-  g.userData.lidPivot = lidPivot;
-  return g;
+  // Front legs stretched forward with paws resting on the card.
+  for (const side of [-1, 1]) {
+    const leg = ellipsoid(puppy, coat, [side * 0.31, 0.43, 0.22], [0.17, 0.48, 0.17], 24);
+    leg.rotation.z = side * 0.10;
+    ellipsoid(puppy, coatLight, [side * 0.34, 0.78, 0.18], [0.19, 0.22, 0.13], 22);
+    // Rear legs tucked out to either side.
+    const haunch = ellipsoid(puppy, coat, [side * 0.43, -0.72, 0.28], [0.25, 0.37, 0.22], 24);
+    haunch.rotation.z = side * 0.42;
+    ellipsoid(puppy, coatLight, [side * 0.48, -0.96, 0.17], [0.18, 0.25, 0.13], 20);
+  }
+  // Tail curled gently to one side behind the puppy.
+  const tail = ellipsoid(puppy, coatLight, [0.48, -1.02, 0.42], [0.15, 0.43, 0.14], 22);
+  tail.rotation.z = -0.72;
+  const tailTip = ellipsoid(puppy, coatLight, [0.68, -1.28, 0.40], [0.16, 0.20, 0.13], 20);
+
+  // Fine tufts along the chest and crown add a soft, fluffy silhouette.
+  for (let i = 0; i < 9; i++) {
+    const x = (i - 4) * 0.075;
+    const tuft = ellipsoid(puppy, coatLight, [x, 0.42 - Math.abs(x) * 0.2, 0.68], [0.055, 0.13, 0.08], 14);
+    tuft.rotation.z = -x * 0.6;
+  }
+
+  puppy.userData.head = puppy.children.find(o => o.position?.y === 0.73);
+  return puppy;
 }
 
 function buildScene() {
   const { scene, camera, renderer } = mindarThree;
   scene.background = null;
-  // Keep the camera feed visible through the WebGL canvas and avoid dark fog.
   scene.fog = null;
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
-  renderer.toneMappingExposure = 1;
-
-  scene.add(new THREE.AmbientLight(0xffffff, 1.8));
-  scene.add(new THREE.HemisphereLight(0xeaf5ff, 0x526044, 2.2));
-  const key = new THREE.DirectionalLight(0xffffff, 2.8);
-  key.position.set(-3, 7, 5);
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0x9bcaff, 1.4);
-  fill.position.set(4, 3, 4);
-  scene.add(fill);
 
   const anchor = mindarThree.addAnchor(0);
   const content = new THREE.Group();
-  // The target is 3:2. Scale the original scene to fit inside the printed card.
-  content.scale.setScalar(.18);
-  // The target lies in the XY plane. Keep local Y upright on the printed card;
-  // rotating by 90 degrees would turn the tree sideways/out of the card.
-  content.position.set(0, 0, .08);
+  // Rotate the complete composition to compensate for the sideways orientation
+  // observed on the printed card. Keep it flat on the image target.
+  content.rotation.z = -Math.PI / 2;
+  content.scale.setScalar(0.155);
+  content.position.set(0, 0, 0.055);
   anchor.group.add(content);
 
-  const tree = makeTree();
-  tree.position.set(0, -.05, -.3);
-  content.add(tree);
-  const gifts = [
-    makeGift(-1.35, -.1, 0x9b263b, .78),
-    makeGift(1.25, .25, 0x173f75, .72),
-    makeGift(.55, -1.0, 0x8c6a2c, .55)
-  ];
-  gifts.forEach(g => content.add(g));
+  const puppy = makePuppy();
+  puppy.position.set(0, 0, 0);
+  content.add(puppy);
 
-  const count = 700;
-  const positions = new Float32Array(count * 3);
-  const velocities = [];
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - .5) * 13;
-    positions[i * 3 + 1] = Math.random() * 10 - 1;
-    positions[i * 3 + 2] = (Math.random() - .5) * 9 - 1;
-    velocities.push(.55 + Math.random() * 1.15);
+  // Large, slow, clearly visible snowflakes falling from above the puppy.
+  const flakes = [];
+  const snowMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, depthTest: false, depthWrite: false });
+  const snowGeo = new THREE.SphereGeometry(1, 8, 6);
+  for (let i = 0; i < 78; i++) {
+    const radius = 0.025 + Math.random() * 0.035;
+    const flake = new THREE.Mesh(snowGeo, snowMaterial);
+    flake.scale.setScalar(radius);
+    flake.position.set((Math.random() - 0.5) * 4.7, (Math.random() - 0.5) * 5.2, 0.35 + Math.random() * 1.9);
+    flake.renderOrder = 20;
+    content.add(flake);
+    flakes.push({ mesh: flake, speed: 0.22 + Math.random() * 0.24, sway: Math.random() * Math.PI * 2, radius });
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: .22, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }));
-  content.add(snow);
 
   const clock = new THREE.Clock();
   let elapsed = 0;
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), .05);
+    const dt = Math.min(clock.getDelta(), 0.05);
     elapsed += dt;
-    tree.rotation.y = Math.sin(elapsed * .25) * .045;
-    tree.userData.star.rotation.y = elapsed * .8;
-    tree.userData.star.rotation.z = Math.sin(elapsed * 1.7) * .12;
-    gifts.forEach((g, i) => {
-      g.position.y = -.05 + Math.sin(elapsed * 1.15 + i * 1.7) * .035;
-      g.rotation.y = Math.sin(elapsed * .4 + i) * .035;
-      const progress = Math.min(1, Math.max(0, elapsed / 2.2));
-      const opening = progress * progress * (3 - 2 * progress);
-      g.userData.lidPivot.rotation.x = i === 0 ? opening * 1.4 : Math.sin(elapsed * .7 + i) * .025;
-    });
-    const p = snow.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      let y = p.getY(i) - velocities[i] * dt;
-      const x = p.getX(i) + Math.sin(elapsed * .5 + i) * .0018;
-      if (y < -.7) {
-        y = 8.8 + Math.random() * 1.5;
-        p.setZ(i, (Math.random() - .5) * 9 - 1);
+    puppy.rotation.z = Math.sin(elapsed * 0.7) * 0.012;
+    puppy.position.z = Math.sin(elapsed * 1.1) * 0.012;
+    for (const item of flakes) {
+      const p = item.mesh.position;
+      p.z -= item.speed * dt;
+      p.x += Math.sin(elapsed * 0.8 + item.sway) * 0.0009;
+      p.y += Math.cos(elapsed * 0.55 + item.sway) * 0.0007;
+      if (p.z < 0.12) {
+        p.z = 2.2 + Math.random() * 0.5;
+        p.x = (Math.random() - 0.5) * 4.7;
+        p.y = (Math.random() - 0.5) * 5.2;
       }
-      p.setX(i, x);
-      p.setY(i, y);
     }
-    p.needsUpdate = true;
     renderer.render(scene, camera);
   });
 
-  anchor.onTargetFound = () => {
-    targetVisible = true;
+  const anchorRef = anchor;
+  anchorRef.onTargetFound = () => {
     status.textContent = "Открытка распознана — поздравление запущено!";
     message.classList.remove("hidden");
   };
-  anchor.onTargetLost = () => {
-    targetVisible = false;
+  anchorRef.onTargetLost = () => {
     status.textContent = "Наведи камеру на открытку, чтобы увидеть поздравление.";
     message.classList.add("hidden");
   };
@@ -188,13 +163,7 @@ async function startAR() {
   status.textContent = "Запускаем камеру…";
   try {
     if (!mindarThree) {
-      mindarThree = new MindARThree({
-        container,
-        imageTargetSrc: "./targets.mind",
-        uiLoading: "no",
-        uiScanning: "no",
-        uiError: "no"
-      });
+      mindarThree = new MindARThree({ container, imageTargetSrc: "./targets.mind", uiLoading: "no", uiScanning: "no", uiError: "no" });
       buildScene();
     }
     await mindarThree.start();
