@@ -76,20 +76,20 @@ function makeGift(x, z, color, size = .75) {
   ribbon2.position.y = size * .36;
   g.add(ribbon2);
 
-  // The hinge is on the far (back) edge of the gift.
-  // The lid swings up and away from the box instead of folding inward.
+  // The hinge is on the near edge (toward the camera).
+  // The lid swings up and backward, away from the viewer and clear of the box.
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, size * .72, -size / 2);
+  lidPivot.position.set(0, size * .72, size / 2);
   g.add(lidPivot);
   const lid = new THREE.Mesh(
     new THREE.BoxGeometry(size * 1.08, size * .16, size * 1.08),
     new THREE.MeshStandardMaterial({ color, metalness: .4, roughness: .28 })
   );
-  lid.position.set(0, size * .06, size / 2);
+  lid.position.set(0, size * .06, -size / 2);
   lidPivot.add(lid);
 
   const bow = new THREE.Mesh(new THREE.TorusGeometry(size * .18, size * .045, 8, 18), ribbonMat);
-  bow.position.set(0, size * .17, size / 2);
+  bow.position.set(0, size * .17, -size / 2);
   bow.rotation.x = Math.PI / 2;
   lidPivot.add(bow);
 
@@ -190,9 +190,11 @@ function animate(tree, gifts) {
   gifts.forEach((g, i) => {
     g.position.y = -.05 + Math.sin(t * 1.15 + i * 1.7) * .035;
     g.rotation.y = Math.sin(t * .4 + i) * .035;
-    // The first present slowly opens, pauses, then gently closes.
-    const opening = Math.max(0, Math.sin(t * .55 - .8));
-    g.userData.lidPivot.rotation.x = i === 0 ? -opening * 1.25 : Math.sin(t * .7 + i) * .025;
+    // The red present opens clearly toward the back and stays open.
+    // Smooth easing avoids a barely noticeable opening at page start.
+    const progress = Math.min(1, Math.max(0, t / 2.2));
+    const opening = progress * progress * (3 - 2 * progress);
+    g.userData.lidPivot.rotation.x = i === 0 ? opening * 1.4 : Math.sin(t * .7 + i) * .025;
   });
 
   const p = snow.geometry.attributes.position;
