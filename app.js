@@ -20,14 +20,14 @@ function makeTree() {
     const height = 1.45 - i * 0.12;
     const layer = new THREE.Mesh(
       new THREE.ConeGeometry(radius, height, 10),
-      new THREE.MeshStandardMaterial({ color: greens[i % greens.length], roughness: .8 })
+      new THREE.MeshPhongMaterial({ color: greens[i % greens.length], shininess: 18 })
     );
     layer.position.y = 0.65 + i * 0.72;
     group.add(layer);
   }
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(.17, .22, .75, 10),
-    new THREE.MeshStandardMaterial({ color: 0x70462c })
+    new THREE.MeshPhongMaterial({ color: 0x80502f, shininess: 12 })
   );
   trunk.position.y = .15;
   group.add(trunk);
@@ -41,14 +41,14 @@ function makeTree() {
     const color = ornamentColors[i % ornamentColors.length];
     const ball = new THREE.Mesh(
       new THREE.SphereGeometry(.06 + Math.random() * .025, 14, 12),
-      new THREE.MeshStandardMaterial({ color, metalness: .65, roughness: .23, emissive: color, emissiveIntensity: .16 })
+      new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: .12, shininess: 85 })
     );
     ball.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
     group.add(ball);
   }
   const star = new THREE.Mesh(
     new THREE.OctahedronGeometry(.23, 0),
-    new THREE.MeshStandardMaterial({ color: 0xffdf83, emissive: 0xffb52e, emissiveIntensity: 1.3, metalness: .8, roughness: .2 })
+    new THREE.MeshPhongMaterial({ color: 0xffdf83, emissive: 0xffb52e, emissiveIntensity: .8, shininess: 100 })
   );
   star.position.y = 4.05;
   group.add(star);
@@ -58,11 +58,11 @@ function makeTree() {
 
 function makeGift(x, z, color, size = .75) {
   const g = new THREE.Group();
-  const boxMat = new THREE.MeshStandardMaterial({ color, metalness: .35, roughness: .32 });
+  const boxMat = new THREE.MeshPhongMaterial({ color, shininess: 35 });
   const box = new THREE.Mesh(new THREE.BoxGeometry(size, size * .72, size), boxMat);
   box.position.y = size * .36;
   g.add(box);
-  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xf5d58b, metalness: .7, roughness: .22 });
+  const ribbonMat = new THREE.MeshPhongMaterial({ color: 0xf5d58b, shininess: 100 });
   const ribbon1 = new THREE.Mesh(new THREE.BoxGeometry(size * .15, size * .74, size * 1.01), ribbonMat);
   ribbon1.position.y = size * .36;
   g.add(ribbon1);
@@ -76,7 +76,7 @@ function makeGift(x, z, color, size = .75) {
   g.add(lidPivot);
   const lid = new THREE.Mesh(
     new THREE.BoxGeometry(size * 1.08, size * .16, size * 1.08),
-    new THREE.MeshStandardMaterial({ color, metalness: .4, roughness: .28 })
+    new THREE.MeshPhongMaterial({ color, shininess: 50 })
   );
   lid.position.set(0, size * .06, -size / 2);
   lidPivot.add(lid);
@@ -92,30 +92,28 @@ function makeGift(x, z, color, size = .75) {
 function buildScene() {
   const { scene, camera, renderer } = mindarThree;
   scene.background = null;
-  scene.fog = new THREE.FogExp2(0x0a1c35, .045);
+  // Keep the camera feed visible through the WebGL canvas and avoid dark fog.
+  scene.fog = null;
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1;
 
-  scene.add(new THREE.HemisphereLight(0xc9e4ff, 0x20301f, 2.0));
-  const key = new THREE.DirectionalLight(0xffe2a1, 3.1);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.8));
+  scene.add(new THREE.HemisphereLight(0xeaf5ff, 0x526044, 2.2));
+  const key = new THREE.DirectionalLight(0xffffff, 2.8);
   key.position.set(-3, 7, 5);
   scene.add(key);
-  const blue = new THREE.PointLight(0x5ca8ff, 28, 16);
-  blue.position.set(3, 3, 2);
-  scene.add(blue);
-  const gold = new THREE.PointLight(0xffc65c, 22, 12);
-  gold.position.set(-3, 2, -2);
-  scene.add(gold);
+  const fill = new THREE.DirectionalLight(0x9bcaff, 1.4);
+  fill.position.set(4, 3, 4);
+  scene.add(fill);
 
   const anchor = mindarThree.addAnchor(0);
   const content = new THREE.Group();
   // The target is 3:2. Scale the original scene to fit inside the printed card.
   content.scale.setScalar(.18);
-  // MindAR target coordinates lie in XY; rotate the scene so its local Y axis
-  // points out of the card (+Z), making the tree stand upright in AR.
-  content.rotation.x = Math.PI / 2;
+  // The target lies in the XY plane. Keep local Y upright on the printed card;
+  // rotating by 90 degrees would turn the tree sideways/out of the card.
   content.position.set(0, 0, .08);
   anchor.group.add(content);
 
@@ -140,7 +138,7 @@ function buildScene() {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: .075, sizeAttenuation: true, transparent: true, opacity: .98, depthWrite: false }));
+  const snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: .22, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }));
   content.add(snow);
 
   const clock = new THREE.Clock();
