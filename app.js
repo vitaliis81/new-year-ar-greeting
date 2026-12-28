@@ -20,14 +20,14 @@ function makeTree() {
     const height = 1.45 - i * 0.12;
     const layer = new THREE.Mesh(
       new THREE.ConeGeometry(radius, height, 10),
-      new THREE.MeshPhongMaterial({ color: greens[i % greens.length], shininess: 18 })
+      new THREE.MeshBasicMaterial({ color: greens[i % greens.length], toneMapped: false })
     );
     layer.position.y = 0.65 + i * 0.72;
     group.add(layer);
   }
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(.17, .22, .75, 10),
-    new THREE.MeshPhongMaterial({ color: 0x80502f, shininess: 12 })
+    new THREE.MeshBasicMaterial({ color: 0x80502f, toneMapped: false })
   );
   trunk.position.y = .15;
   group.add(trunk);
@@ -41,14 +41,14 @@ function makeTree() {
     const color = ornamentColors[i % ornamentColors.length];
     const ball = new THREE.Mesh(
       new THREE.SphereGeometry(.06 + Math.random() * .025, 14, 12),
-      new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: .12, shininess: 85 })
+      new THREE.MeshBasicMaterial({ color, toneMapped: false })
     );
     ball.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
     group.add(ball);
   }
   const star = new THREE.Mesh(
     new THREE.OctahedronGeometry(.23, 0),
-    new THREE.MeshPhongMaterial({ color: 0xffdf83, emissive: 0xffb52e, emissiveIntensity: .8, shininess: 100 })
+    new THREE.MeshBasicMaterial({ color: 0xffdf83, toneMapped: false })
   );
   star.position.y = 4.05;
   group.add(star);
@@ -58,11 +58,11 @@ function makeTree() {
 
 function makeGift(x, z, color, size = .75) {
   const g = new THREE.Group();
-  const boxMat = new THREE.MeshPhongMaterial({ color, shininess: 35 });
+  const boxMat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
   const box = new THREE.Mesh(new THREE.BoxGeometry(size, size * .72, size), boxMat);
   box.position.y = size * .36;
   g.add(box);
-  const ribbonMat = new THREE.MeshPhongMaterial({ color: 0xf5d58b, shininess: 100 });
+  const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xf5d58b, toneMapped: false });
   const ribbon1 = new THREE.Mesh(new THREE.BoxGeometry(size * .15, size * .74, size * 1.01), ribbonMat);
   ribbon1.position.y = size * .36;
   g.add(ribbon1);
@@ -76,7 +76,7 @@ function makeGift(x, z, color, size = .75) {
   g.add(lidPivot);
   const lid = new THREE.Mesh(
     new THREE.BoxGeometry(size * 1.08, size * .16, size * 1.08),
-    new THREE.MeshPhongMaterial({ color, shininess: 50 })
+    new THREE.MeshBasicMaterial({ color, toneMapped: false })
   );
   lid.position.set(0, size * .06, -size / 2);
   lidPivot.add(lid);
