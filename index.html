@@ -6,29 +6,34 @@
   <meta name="theme-color" content="#07152b">
   <title>С Новым годом!</title>
   <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <video id="camera" autoplay playsinline muted></video>
-  <canvas id="scene"></canvas>
-
+  <div id="ar-container"></div>
   <main id="intro" class="panel">
     <div class="eyebrow">НОВОГОДНЕЕ ПРИГЛАШЕНИЕ</div>
     <h1>С Новым годом!</h1>
     <p class="lead">Давайте проведём его вместе!</p>
     <p class="invite">Папэ, приглашаем на семейные посиделки в сушильню!</p>
-    <button id="start">Открыть поздравление</button>
-    <p class="hint">Для эффекта с камерой разрешите доступ к ней. Если не хотите включать камеру, можно продолжить без неё.</p>
-    <button id="without-camera" class="secondary">Продолжить без камеры</button>
+    <button id="start">Открыть AR-поздравление</button>
+    <p class="hint">Разреши доступ к камере и наведи её на лицевую сторону открытки. Когда открытка будет распознана, на ней появится новогодняя 3D-сцена.</p>
   </main>
 
   <section id="message" class="message hidden" aria-live="polite">
     <h2>С Новым годом!</h2>
     <p>Давайте проведём его вместе!</p>
     <p class="final">Ждём тебя на семейных посиделках в сушильне!</p>
-    <button id="replay">Посмотреть ещё раз</button>
+    <button id="replay">Запустить снова</button>
   </section>
 
-  <div id="status" class="status">Нажмите «Открыть поздравление»</div>
+  <div id="status" class="status">Нажми «Открыть AR-поздравление»</div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

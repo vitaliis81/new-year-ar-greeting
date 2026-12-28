@@ -33,3 +33,7 @@ button.secondary { display: block; margin: 10px auto 0; background: transparent;
 .hidden { display: none; }
 .status { position: fixed; z-index: 4; bottom: 12px; left: 50%; transform: translateX(-50%); color: #dce7f5; background: #061326aa; border: 1px solid #ffffff22; border-radius: 30px; padding: 8px 13px; font: 11px Arial, sans-serif; white-space: nowrap; }
 @media (max-height: 650px) { .panel { top: 2vh; padding: 15px; } .hint { margin-top: 8px; } .message { max-height: 36vh; padding: 9px 13px; } .message h2 { font-size: clamp(21px, 5vw, 30px); } .message p { font-size: 13px; } }
+
+/* MindAR inserts its camera video and WebGL canvas into this container. */
+#ar-container { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; z-index: 0; }
+#ar-container video, #ar-container canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
