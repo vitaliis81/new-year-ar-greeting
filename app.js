@@ -11,33 +11,241 @@ const replayButton = document.querySelector("#replay");
 let mindarThree;
 let started = false;
 
-// Stylised restaurant sushi set on a wooden board (geta), with chopsticks, soy sauce, and nigiri/rolls.
-// The image target uses X/Y as its surface and +Z as height above the card.
+// Procedural canvas textures for realistic organic materials (wood grain, rice grains, salmon marbling, nori, ceramic)
+function createWoodTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#c9935b";
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let y = 0; y < 512; y++) {
+    const wave = Math.sin(y * 0.08) * 8 + Math.cos(y * 0.025) * 14;
+    const tone = 185 + Math.sin(y * 0.14 + wave * 0.1) * 18 + (Math.random() - 0.5) * 8;
+    ctx.fillStyle = `rgb(${Math.round(tone * 1.06)}, ${Math.round(tone * 0.76)}, ${Math.round(tone * 0.44)})`;
+    ctx.fillRect(0, y, 512, 1);
+  }
+
+  // Fine organic wood pores
+  ctx.fillStyle = "rgba(92, 53, 20, 0.14)";
+  for (let i = 0; i < 650; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const w = 14 + Math.random() * 48;
+    ctx.fillRect(x, y, w, 1.5);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createSalmonTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, "#f26438");
+  grad.addColorStop(0.5, "#fa7648");
+  grad.addColorStop(1, "#e5562b");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Diagonal natural fat marbling stripes
+  ctx.strokeStyle = "rgba(255, 224, 204, 0.72)";
+  ctx.lineWidth = 4.5;
+  for (let i = -256; i < 512; i += 24) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.bezierCurveTo(i + 40, 85, i + 20, 170, i + 70, 256);
+    ctx.stroke();
+  }
+
+  // Subtle glossy micro-texture
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+  for (let i = 0; i < 300; i++) {
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRiceTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f1e6";
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 520; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const angle = Math.random() * Math.PI;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#ebe6d5" : "#fbf9f2";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5.2, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(180, 172, 150, 0.35)";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+function createNoriTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#162419";
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? "rgba(38, 62, 42, 0.45)" : "rgba(10, 18, 12, 0.45)";
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 4, 2 + Math.random() * 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createAvocadoTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  const grad = ctx.createRadialGradient(128, 128, 15, 128, 128, 128);
+  grad.addColorStop(0, "#c8e47c");
+  grad.addColorStop(0.65, "#8cc34b");
+  grad.addColorStop(1, "#4e7c24");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeSushiSet() {
   const sushiSet = new THREE.Group();
 
-  // Materials
-  const woodMain = new THREE.MeshBasicMaterial({ color: 0xc68b53, toneMapped: false });
-  const woodDark = new THREE.MeshBasicMaterial({ color: 0x8f5b2c, toneMapped: false });
-  const woodGrain = new THREE.MeshBasicMaterial({ color: 0xb0753e, toneMapped: false });
-  const riceMat = new THREE.MeshBasicMaterial({ color: 0xfbf9f2, toneMapped: false });
-  const riceShade = new THREE.MeshBasicMaterial({ color: 0xe6e1d3, toneMapped: false });
-  const noriMat = new THREE.MeshBasicMaterial({ color: 0x18261d, toneMapped: false });
-  const salmonMat = new THREE.MeshBasicMaterial({ color: 0xf46d43, toneMapped: false });
-  const salmonStripe = new THREE.MeshBasicMaterial({ color: 0xffab8c, toneMapped: false });
-  const tunaMat = new THREE.MeshBasicMaterial({ color: 0xc92a36, toneMapped: false });
-  const avocadoMat = new THREE.MeshBasicMaterial({ color: 0x7cb342, toneMapped: false });
-  const avocadoLight = new THREE.MeshBasicMaterial({ color: 0xb2d866, toneMapped: false });
-  const tamagoMat = new THREE.MeshBasicMaterial({ color: 0xf6c343, toneMapped: false });
-  const ikuraMat = new THREE.MeshBasicMaterial({ color: 0xe8481d, toneMapped: false });
-  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const chopstickMat = new THREE.MeshBasicMaterial({ color: 0x15171c, toneMapped: false });
-  const chopstickTipMat = new THREE.MeshBasicMaterial({ color: 0xb88948, toneMapped: false });
-  const dishCeramicMat = new THREE.MeshBasicMaterial({ color: 0x222933, toneMapped: false });
-  const dishInnerMat = new THREE.MeshBasicMaterial({ color: 0x323b47, toneMapped: false });
-  const soySauceMat = new THREE.MeshBasicMaterial({ color: 0x2a0d06, toneMapped: false });
-  const wasabiMat = new THREE.MeshBasicMaterial({ color: 0x76a832, toneMapped: false });
-  const gingerMat = new THREE.MeshBasicMaterial({ color: 0xf7a89c, toneMapped: false });
+  const woodTex = createWoodTexture();
+  const salmonTex = createSalmonTexture();
+  const riceTex = createRiceTexture();
+  const noriTex = createNoriTexture();
+  const avocadoTex = createAvocadoTexture();
+
+  // Physically shaded materials (MeshStandardMaterial) for realistic highlights, depth and soft shading
+  const woodMain = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    roughness: 0.58,
+    metalness: 0.04
+  });
+  const woodDark = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    color: 0x8c582b,
+    roughness: 0.65,
+    metalness: 0.05
+  });
+  const riceMat = new THREE.MeshStandardMaterial({
+    map: riceTex,
+    bumpMap: riceTex,
+    bumpScale: 0.015,
+    roughness: 0.45,
+    metalness: 0.02
+  });
+  const noriMat = new THREE.MeshStandardMaterial({
+    map: noriTex,
+    bumpMap: noriTex,
+    bumpScale: 0.012,
+    roughness: 0.78,
+    metalness: 0.02
+  });
+  const salmonMat = new THREE.MeshStandardMaterial({
+    map: salmonTex,
+    bumpMap: salmonTex,
+    bumpScale: 0.008,
+    roughness: 0.22,
+    metalness: 0.04
+  });
+  const tunaMat = new THREE.MeshStandardMaterial({
+    color: 0xc22532,
+    roughness: 0.24,
+    metalness: 0.04
+  });
+  const avocadoMat = new THREE.MeshStandardMaterial({
+    map: avocadoTex,
+    roughness: 0.34,
+    metalness: 0.02
+  });
+  const tamagoMat = new THREE.MeshStandardMaterial({
+    color: 0xf2be3c,
+    roughness: 0.48,
+    metalness: 0.02
+  });
+  const ikuraMat = new THREE.MeshStandardMaterial({
+    color: 0xe64517,
+    roughness: 0.14,
+    metalness: 0.08
+  });
+  const sesameWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf7eed7, roughness: 0.5 });
+  const sesameBlackMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.5 });
+  const chopstickMat = new THREE.MeshStandardMaterial({
+    color: 0x181a20,
+    roughness: 0.28,
+    metalness: 0.12
+  });
+  const chopstickTipMat = new THREE.MeshStandardMaterial({
+    color: 0xc79652,
+    roughness: 0.45,
+    metalness: 0.05
+  });
+  const restCeramicMat = new THREE.MeshStandardMaterial({
+    color: 0xf2efe9,
+    roughness: 0.22,
+    metalness: 0.06
+  });
+  const dishCeramicMat = new THREE.MeshStandardMaterial({
+    color: 0x1f252e,
+    roughness: 0.25,
+    metalness: 0.08
+  });
+  const soySauceMat = new THREE.MeshStandardMaterial({
+    color: 0x260904,
+    roughness: 0.08,
+    metalness: 0.15
+  });
+  const wasabiMat = new THREE.MeshStandardMaterial({
+    color: 0x76a832,
+    roughness: 0.72,
+    metalness: 0.01
+  });
+  const gingerMat = new THREE.MeshStandardMaterial({
+    color: 0xf5a396,
+    roughness: 0.32,
+    metalness: 0.02
+  });
 
   function box(parent, mat, pos, size) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
@@ -46,40 +254,33 @@ function makeSushiSet() {
     return mesh;
   }
 
-  function ellipsoid(parent, mat, pos, scale, segments = 20) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.max(10, segments - 4)), mat);
+  function ellipsoid(parent, mat, pos, scale, segments = 24) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.max(12, segments - 4)), mat);
     mesh.position.set(...pos);
     mesh.scale.set(...scale);
     parent.add(mesh);
     return mesh;
   }
 
-  // 1. Wooden sushi board (Geta) with two support feet underneath
-  box(sushiSet, woodMain, [0, 0.12, 0.22], [1.95, 1.35, 0.11]);
-  // Subtle wood grain stripes on the top surface
-  for (const offset of [-0.42, -0.14, 0.18, 0.46]) {
-    box(sushiSet, woodGrain, [0, 0.12 + offset, 0.277], [1.92, 0.035, 0.006]);
-  }
-  // Two dark wooden feet under the board
-  box(sushiSet, woodDark, [-0.62, 0.12, 0.085], [0.16, 1.25, 0.16]);
-  box(sushiSet, woodDark, [0.62, 0.12, 0.085], [0.16, 1.25, 0.16]);
+  // 1. Wooden sushi board (Geta) widened slightly so chopsticks rest right on the board
+  const boardY = 0.06;
+  const boardTop = 0.275;
+  box(sushiSet, woodMain, [0, boardY, 0.22], [2.15, 1.56, 0.11]);
+  // Subtle bevelled edge trim
+  box(sushiSet, woodDark, [0, boardY, 0.165], [2.11, 1.52, 0.015]);
+  // Two dark wooden support feet underneath
+  box(sushiSet, woodDark, [-0.68, boardY, 0.085], [0.16, 1.44, 0.16]);
+  box(sushiSet, woodDark, [0.68, boardY, 0.085], [0.16, 1.44, 0.16]);
 
-  // Helper: Salmon Nigiri with white marbling stripes
+  // Helper: Realistic Salmon Nigiri with textured marbling & slightly curved fish slice
   function addSalmonNigiri(x, y, z, rotZ = 0) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.z = rotZ;
 
-    // Rice base
-    ellipsoid(g, riceMat, [0, 0, 0.08], [0.16, 0.27, 0.085], 20);
-    // Salmon fillet draped over rice
-    const fish = ellipsoid(g, salmonMat, [0, 0.01, 0.165], [0.18, 0.31, 0.048], 22);
-    fish.rotation.x = 0.05;
-    // White fat marbling lines across salmon
-    for (const sy of [-0.14, -0.05, 0.04, 0.13]) {
-      const stripe = ellipsoid(g, salmonStripe, [0, sy, 0.205], [0.155, 0.014, 0.012], 12);
-      stripe.rotation.z = 0.22;
-    }
+    ellipsoid(g, riceMat, [0, 0, 0.078], [0.155, 0.265, 0.082], 24);
+    const fish = ellipsoid(g, salmonMat, [0, 0.01, 0.158], [0.175, 0.315, 0.044], 26);
+    fish.rotation.x = 0.06;
     sushiSet.add(g);
   }
 
@@ -89,146 +290,136 @@ function makeSushiSet() {
     g.position.set(x, y, z);
     g.rotation.z = rotZ;
 
-    ellipsoid(g, riceMat, [0, 0, 0.08], [0.16, 0.27, 0.085], 20);
-    ellipsoid(g, tunaMat, [0, 0.01, 0.165], [0.175, 0.30, 0.046], 22);
-    ellipsoid(g, shineMat, [-0.04, 0.05, 0.208], [0.04, 0.09, 0.008], 10);
+    ellipsoid(g, riceMat, [0, 0, 0.078], [0.155, 0.265, 0.082], 24);
+    const fish = ellipsoid(g, tunaMat, [0, 0.01, 0.158], [0.172, 0.305, 0.042], 26);
+    fish.rotation.x = 0.06;
     sushiSet.add(g);
   }
 
-  // Helper: Avocado & Tamago Nigiri with Nori belt
+  // Helper: Avocado Nigiri with Nori belt
   function addAvocadoNigiri(x, y, z, rotZ = 0) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.z = rotZ;
 
-    ellipsoid(g, riceMat, [0, 0, 0.08], [0.16, 0.27, 0.085], 20);
-    // Overlapping avocado slices on top
-    const avo1 = ellipsoid(g, avocadoMat, [-0.03, -0.07, 0.16], [0.15, 0.17, 0.038], 18);
-    avo1.rotation.y = -0.12;
-    const avo2 = ellipsoid(g, avocadoLight, [0.03, 0.08, 0.168], [0.15, 0.17, 0.038], 18);
-    avo2.rotation.y = 0.12;
-    // Thin black nori strip wrapping the middle
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.19), noriMat);
-    belt.position.set(0, 0, 0.105);
+    ellipsoid(g, riceMat, [0, 0, 0.078], [0.155, 0.265, 0.082], 24);
+    const avo1 = ellipsoid(g, avocadoMat, [-0.03, -0.07, 0.155], [0.145, 0.175, 0.035], 20);
+    avo1.rotation.y = -0.14;
+    const avo2 = ellipsoid(g, avocadoMat, [0.03, 0.08, 0.165], [0.145, 0.175, 0.035], 20);
+    avo2.rotation.y = 0.14;
+
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.085, 0.185), noriMat);
+    belt.position.set(0, 0, 0.10);
     g.add(belt);
 
     sushiSet.add(g);
   }
 
-  // Helper: Uramaki Roll (Inside-out roll with salmon, avocado & sesame/ikura)
+  // Helper: Uramaki Roll with sesame seeds & fillings
   function addSushiRoll(x, y, z, topType = "salmon_avo") {
     const g = new THREE.Group();
     g.position.set(x, y, z);
 
-    // Outer rice cylinder (oriented along Z axis)
-    const riceGeo = new THREE.CylinderGeometry(0.165, 0.165, 0.18, 24);
+    const riceGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.175, 28);
     riceGeo.rotateX(Math.PI / 2);
     const rice = new THREE.Mesh(riceGeo, riceMat);
-    rice.position.z = 0.09;
+    rice.position.z = 0.088;
     g.add(rice);
 
-    // Inner nori ring
-    const noriGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.184, 20);
+    const noriGeo = new THREE.CylinderGeometry(0.108, 0.108, 0.179, 24);
     noriGeo.rotateX(Math.PI / 2);
     const nori = new THREE.Mesh(noriGeo, noriMat);
-    nori.position.z = 0.09;
+    nori.position.z = 0.088;
     g.add(nori);
 
-    // Filling inside the roll: salmon + avocado + tamago
-    ellipsoid(g, salmonMat, [-0.035, 0.02, 0.175], [0.055, 0.055, 0.025], 14);
-    ellipsoid(g, avocadoMat, [0.04, 0.02, 0.175], [0.05, 0.05, 0.025], 14);
-    ellipsoid(g, tamagoMat, [0, -0.045, 0.175], [0.055, 0.04, 0.025], 14);
+    // Filling inside
+    ellipsoid(g, salmonMat, [-0.035, 0.02, 0.172], [0.052, 0.052, 0.022], 16);
+    ellipsoid(g, avocadoMat, [0.038, 0.02, 0.172], [0.048, 0.048, 0.022], 16);
+    ellipsoid(g, tamagoMat, [0, -0.042, 0.172], [0.052, 0.038, 0.022], 16);
+
+    // Sesame seeds dotted around outer rice perimeter
+    for (let s = 0; s < 10; s++) {
+      const a = (s / 10) * Math.PI * 2 + 0.3;
+      const seedMat = s % 2 === 0 ? sesameWhiteMat : sesameBlackMat;
+      ellipsoid(g, seedMat, [Math.cos(a) * 0.162, Math.sin(a) * 0.162, 0.06 + (s % 3) * 0.035], [0.012, 0.008, 0.016], 8);
+    }
 
     if (topType === "ikura") {
-      // Red caviar pearls on top
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2;
-        ellipsoid(g, ikuraMat, [Math.cos(ang) * 0.055, Math.sin(ang) * 0.055, 0.195], [0.032, 0.032, 0.025], 10);
+        ellipsoid(g, ikuraMat, [Math.cos(ang) * 0.052, Math.sin(ang) * 0.052, 0.192], [0.031, 0.031, 0.024], 12);
       }
-      ellipsoid(g, ikuraMat, [0, 0, 0.205], [0.034, 0.034, 0.025], 10);
+      ellipsoid(g, ikuraMat, [0, 0, 0.202], [0.033, 0.033, 0.024], 12);
     }
 
     sushiSet.add(g);
   }
 
-  // Place sushi pieces on the board (top surface Z = 0.275)
-  const boardTop = 0.275;
-  // Back row: Nigiri selection
-  addSalmonNigiri(-0.62, 0.42, boardTop, 0.15);
-  addSalmonNigiri(-0.20, 0.44, boardTop, 0.05);
-  addTunaNigiri(0.22, 0.44, boardTop, -0.05);
-  addAvocadoNigiri(0.64, 0.42, boardTop, -0.15);
+  // Place sushi on the upper & middle areas of the wooden board
+  addSalmonNigiri(-0.68, 0.46, boardTop, 0.14);
+  addSalmonNigiri(-0.23, 0.48, boardTop, 0.04);
+  addTunaNigiri(0.23, 0.48, boardTop, -0.04);
+  addAvocadoNigiri(0.68, 0.46, boardTop, -0.14);
 
-  // Front row: Rolls + Wasabi & Ginger garnish
-  addSushiRoll(-0.56, -0.18, boardTop, "salmon_avo");
-  addSushiRoll(-0.16, -0.20, boardTop, "ikura");
-  addSushiRoll(0.24, -0.18, boardTop, "salmon_avo");
+  addSushiRoll(-0.62, -0.06, boardTop, "salmon_avo");
+  addSushiRoll(-0.18, -0.08, boardTop, "ikura");
+  addSushiRoll(0.26, -0.06, boardTop, "salmon_avo");
 
-  // Wasabi mound & pickled ginger petals on the front-right corner of the board
-  ellipsoid(sushiSet, wasabiMat, [0.68, -0.12, boardTop + 0.05], [0.09, 0.09, 0.06], 16);
-  ellipsoid(sushiSet, gingerMat, [0.58, -0.32, boardTop + 0.03], [0.12, 0.07, 0.025], 14);
-  const ginger2 = ellipsoid(sushiSet, gingerMat, [0.66, -0.28, boardTop + 0.04], [0.11, 0.07, 0.025], 14);
-  ginger2.rotation.z = 0.5;
+  // Wasabi mound & pickled ginger petals on the middle-right of the board
+  ellipsoid(sushiSet, wasabiMat, [0.74, -0.02, boardTop + 0.045], [0.085, 0.085, 0.055], 18);
+  const g1 = ellipsoid(sushiSet, gingerMat, [0.64, -0.20, boardTop + 0.025], [0.115, 0.065, 0.022], 16);
+  g1.rotation.z = -0.2;
+  const g2 = ellipsoid(sushiSet, gingerMat, [0.74, -0.17, boardTop + 0.032], [0.105, 0.065, 0.022], 16);
+  g2.rotation.z = 0.45;
 
-  // 2. Ceramic Soy Sauce Dish next to the wooden board (front-left)
-  const dishGroup = new THREE.Group();
-  dishGroup.position.set(-0.62, -0.92, 0.02);
-  sushiSet.add(dishGroup);
-
-  const dishOuterGeo = new THREE.CylinderGeometry(0.32, 0.24, 0.14, 28);
-  dishOuterGeo.rotateX(Math.PI / 2);
-  const dishOuter = new THREE.Mesh(dishOuterGeo, dishCeramicMat);
-  dishOuter.position.z = 0.07;
-  dishGroup.add(dishOuter);
-
-  const dishInnerGeo = new THREE.CylinderGeometry(0.27, 0.22, 0.11, 24);
-  dishInnerGeo.rotateX(Math.PI / 2);
-  const dishInner = new THREE.Mesh(dishInnerGeo, dishInnerMat);
-  dishInner.position.z = 0.095;
-  dishGroup.add(dishInner);
-
-  // Dark glossy soy sauce pool inside the dish
-  const sauceGeo = new THREE.CylinderGeometry(0.255, 0.255, 0.02, 24);
-  sauceGeo.rotateX(Math.PI / 2);
-  const sauce = new THREE.Mesh(sauceGeo, soySauceMat);
-  sauce.position.z = 0.135;
-  dishGroup.add(sauce);
-
-  // Subtle highlight on the soy sauce surface
-  ellipsoid(dishGroup, shineMat, [-0.08, 0.08, 0.148], [0.06, 0.025, 0.004], 12);
-
-  // 3. Pair of sleek black Japanese chopsticks with wooden tips resting on a ceramic chopstick rest
-  const chopstickRest = box(sushiSet, woodDark, [0.42, -0.88, 0.04], [0.12, 0.34, 0.06]);
-  chopstickRest.rotation.z = 0.12;
+  // 2. Black Japanese Chopsticks placed directly ON the wooden board (front edge) so they stand out clearly against the warm wood!
+  const restCeramic = box(sushiSet, restCeramicMat, [0.58, -0.50, boardTop + 0.028], [0.09, 0.28, 0.048]);
+  restCeramic.rotation.z = 0.06;
 
   const chopsticksGroup = new THREE.Group();
-  chopsticksGroup.position.set(0.38, -0.90, 0.095);
-  chopsticksGroup.rotation.z = 0.12;
+  chopsticksGroup.position.set(0.02, -0.50, boardTop + 0.072);
+  chopsticksGroup.rotation.z = 0.06;
   sushiSet.add(chopsticksGroup);
 
-  for (const offsetY of [-0.065, 0.065]) {
+  for (const offsetY of [-0.058, 0.058]) {
     const stick = new THREE.Group();
     stick.position.set(0, offsetY, 0);
-    // Slight natural angle between the two chopsticks
-    stick.rotation.z = offsetY * 0.35;
+    stick.rotation.z = offsetY * 0.28;
 
-    // Tapered black body
-    const bodyGeo = new THREE.CylinderGeometry(0.015, 0.028, 1.45, 14);
+    // Tapered black body resting along the front of the wooden board
+    const bodyGeo = new THREE.CylinderGeometry(0.014, 0.026, 1.55, 16);
     bodyGeo.rotateZ(Math.PI / 2);
     const body = new THREE.Mesh(bodyGeo, chopstickMat);
     stick.add(body);
 
     // Warm wooden tip on the left end (-X)
-    const tipGeo = new THREE.CylinderGeometry(0.011, 0.015, 0.25, 14);
+    const tipGeo = new THREE.CylinderGeometry(0.010, 0.014, 0.24, 16);
     tipGeo.rotateZ(Math.PI / 2);
     const tip = new THREE.Mesh(tipGeo, chopstickTipMat);
-    tip.position.x = -0.85;
+    tip.position.x = -0.895;
     stick.add(tip);
 
     chopsticksGroup.add(stick);
   }
 
-  sushiSet.userData.chopsticks = chopsticksGroup;
+  // 3. Ceramic Soy Sauce Dish placed just in front of the wooden board
+  const dishGroup = new THREE.Group();
+  dishGroup.position.set(-0.55, -1.06, 0.02);
+  sushiSet.add(dishGroup);
+
+  const dishOuterGeo = new THREE.CylinderGeometry(0.31, 0.23, 0.13, 32);
+  dishOuterGeo.rotateX(Math.PI / 2);
+  const dishOuter = new THREE.Mesh(dishOuterGeo, dishCeramicMat);
+  dishOuter.position.z = 0.065;
+  dishGroup.add(dishOuter);
+
+  // Glossy dark soy sauce inside the dish
+  const sauceGeo = new THREE.CylinderGeometry(0.255, 0.255, 0.02, 28);
+  sauceGeo.rotateX(Math.PI / 2);
+  const sauce = new THREE.Mesh(sauceGeo, soySauceMat);
+  sauce.position.z = 0.125;
+  dishGroup.add(sauce);
+
   return sushiSet;
 }
 
@@ -238,11 +429,23 @@ function buildScene() {
   scene.fog = null;
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  // Studio lighting for natural highlights on salmon, soy sauce, ceramic and wood grain
+  const ambientLight = new THREE.AmbientLight(0xfff8ee, 1.45);
+  scene.add(ambientLight);
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+  keyLight.position.set(1.5, -2.5, 4.0);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0xdcebff, 0.75);
+  rimLight.position.set(-2.0, 2.5, 2.5);
+  scene.add(rimLight);
 
   const anchor = mindarThree.addAnchor(0);
   const content = new THREE.Group();
-  // Keep the exact same scale and orientation adjustments as the previous approved scene
   content.rotation.z = -Math.PI;
   content.scale.setScalar(0.207);
   content.position.set(0, 0, 0.073);
@@ -252,7 +455,7 @@ function buildScene() {
   sushiSet.position.set(0, 0, 0);
   content.add(sushiSet);
 
-  // Snowflakes falling gently from above around the sushi set
+  // Snowflakes reduced by 30% in size compared to previous version (0.036..0.080 -> 0.025..0.056)
   const flakes = [];
   const snowMaterial = new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -263,14 +466,14 @@ function buildScene() {
   });
   const snowGeo = new THREE.SphereGeometry(1, 8, 6);
   for (let i = 0; i < 78; i++) {
-    const radius = 0.036 + Math.random() * 0.044;
+    const radius = (0.036 + Math.random() * 0.044) * 0.7;
     const flake = new THREE.Mesh(snowGeo, snowMaterial);
     flake.scale.setScalar(radius);
 
     let x = (Math.random() - 0.5) * 5.0;
     let y = (Math.random() - 0.5) * 5.4;
-    if (Math.abs(x) < 0.95 && Math.abs(y) < 1.15) {
-      x += (x >= 0 ? 1.05 : -1.05);
+    if (Math.abs(x) < 1.05 && Math.abs(y) < 1.25) {
+      x += (x >= 0 ? 1.15 : -1.15);
     }
 
     flake.position.set(x, y, 0.35 + Math.random() * 1.9);
@@ -285,7 +488,6 @@ function buildScene() {
     const dt = Math.min(clock.getDelta(), 0.05);
     elapsed += dt;
 
-    // Gentle floating motion for the sushi set
     sushiSet.rotation.z = Math.sin(elapsed * 0.6) * 0.015;
     sushiSet.position.z = Math.sin(elapsed * 1.1) * 0.012;
 
@@ -298,8 +500,8 @@ function buildScene() {
         p.z = 2.2 + Math.random() * 0.5;
         let nx = (Math.random() - 0.5) * 5.0;
         let ny = (Math.random() - 0.5) * 5.4;
-        if (Math.abs(nx) < 0.95 && Math.abs(ny) < 1.15) {
-          nx += (nx >= 0 ? 1.05 : -1.05);
+        if (Math.abs(nx) < 1.05 && Math.abs(ny) < 1.25) {
+          nx += (nx >= 0 ? 1.15 : -1.15);
         }
         p.x = nx;
         p.y = ny;
